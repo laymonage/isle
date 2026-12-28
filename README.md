@@ -13,7 +13,7 @@ posts from all the previous "personal websites" I built.
 2. `npm run dev`: compile and hot-reload for development
 3. `npm run build`: compile for production
 4. `npm run lint:fix`: lint and fix files
-5. `npm run spotify:auth`: get a new Spotify refresh token (they expire after 6 months)
+5. `npm run spotify:auth`: renew the Spotify refresh tokens for this site and [spotify-to-github][spotify-to-github] (they expire after 6 months)
 
 ## License
 
@@ -27,4 +27,5 @@ posts from all the previous "personal websites" I built.
 [legacy]: https://github.com/laymonage/isle/tree/legacy
 [nook]: https://github.com/laymonage/nook
 [apex]: https://github.com/laymonage/apex
+[spotify-to-github]: https://github.com/laymonage/spotify-to-github
 [license]: LICENSE
