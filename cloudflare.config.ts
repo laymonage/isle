@@ -5,6 +5,8 @@ export default defineConfig({
     name: 'isle',
     compatibilityDate: '2026-12-17',
     domains: ['laymonage.com'],
+    // Serve the PR previews deployed by CI on workers.dev
+    previewUrls: true,
     assets: {
       // Internal links have no trailing slash, so serve pages without one
       htmlHandling: 'drop-trailing-slash',
