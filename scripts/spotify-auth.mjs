@@ -5,7 +5,7 @@
 // Without arguments, both tokens are renewed.
 //
 // REDIRECT_URI must be registered in the Spotify app's dashboard settings.
-// Updating spotify-to-github requires an authenticated GitHub CLI (gh).
+// Updating the repositories' secrets requires an authenticated GitHub CLI (gh).
 
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -15,8 +15,6 @@ import { createServer } from 'node:http';
 const PORT = 8888;
 const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const ENV_FILE = '.env';
-const DATA_REPO = 'laymonage/spotify-to-github';
-const DATA_WORKFLOW = 'run.yml';
 
 const { SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN } =
   process.env;
@@ -31,10 +29,10 @@ const saveToEnvFile = (token) => {
       ? env.replace(pattern, () => line)
       : `${env.trimEnd()}\n${line}\n`,
   );
-  console.log(`isle: updated ${ENV_FILE}. Copy it to Vercel and redeploy.`);
+  console.log(`isle: updated ${ENV_FILE}.`);
 };
 
-const saveToGitHub = (token) => {
+const saveToGitHub = (repo, workflowFile, token) => {
   // Refresh tokens only work with the app that issued them, so keep the app's
   // credentials in sync as well.
   const secrets = {
@@ -44,22 +42,26 @@ const saveToGitHub = (token) => {
   };
   for (const [name, value] of Object.entries(secrets)) {
     // Pass the value through stdin to keep it out of the process list
-    execFileSync('gh', ['secret', 'set', name, '--repo', DATA_REPO], {
+    execFileSync('gh', ['secret', 'set', name, '--repo', repo], {
       input: value,
       stdio: ['pipe', 'ignore', 'inherit'],
     });
   }
   // GitHub disables scheduled workflows after 60 days without repo activity
-  const workflow = `repos/${DATA_REPO}/actions/workflows/${DATA_WORKFLOW}`;
+  const workflow = `repos/${repo}/actions/workflows/${workflowFile}`;
   execFileSync('gh', ['api', '-X', 'PUT', `${workflow}/enable`]);
-  execFileSync('gh', ['workflow', 'run', DATA_WORKFLOW, '--repo', DATA_REPO]);
-  console.log('spotify-to-github: updated secrets and started the workflow.');
+  execFileSync('gh', ['workflow', 'run', workflowFile, '--repo', repo]);
+  console.log(`${repo}: updated secrets and started the workflow.`);
 };
 
 const TARGETS = {
   isle: {
     scopes: ['user-read-currently-playing'],
-    save: saveToEnvFile,
+    save: (token) => {
+      saveToEnvFile(token);
+      // Redeploys the site with the new token
+      saveToGitHub('laymonage/isle', 'ci.yml', token);
+    },
   },
   'spotify-to-github': {
     scopes: [
@@ -73,7 +75,8 @@ const TARGETS = {
       'user-read-private',
       'user-top-read',
     ],
-    save: saveToGitHub,
+    save: (token) =>
+      saveToGitHub('laymonage/spotify-to-github', 'run.yml', token),
   },
 };
 
@@ -167,12 +170,10 @@ const main = async () => {
   if (unknown.length) throw new Error(`Unknown target: ${unknown.join(', ')}`);
   const names = args.length ? [...new Set(args)] : Object.keys(TARGETS);
 
-  if (names.includes('spotify-to-github')) {
-    // Fail before logging in if gh is missing or not authenticated
-    execFileSync('gh', ['auth', 'status'], {
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-  }
+  // Fail before logging in if gh is missing or not authenticated
+  execFileSync('gh', ['auth', 'status'], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
 
   console.log(`Make sure ${REDIRECT_URI} is a redirect URI of the app.`);
   const tokens = {};
@@ -186,7 +187,7 @@ const main = async () => {
     try {
       const kept = await checkToken(SPOTIFY_REFRESH_TOKEN);
       console.log("isle: existing token still works after the other's login.");
-      if (kept !== SPOTIFY_REFRESH_TOKEN) saveToEnvFile(kept);
+      if (kept !== SPOTIFY_REFRESH_TOKEN) TARGETS.isle.save(kept);
     } catch (error) {
       console.error(`isle: existing token does not work. ${error.message}`);
       process.exitCode = 1;

@@ -13,7 +13,7 @@ const notoEmoji = readFileSync('./public/fonts/NotoEmoji-Regular.ttf');
 const backgroundImage = readFileSync('./public/bg.svg');
 
 const defaultOptions: RenderOptions = {
-  emoji: 'from-font',
+  emoji: false,
   fonts: [
     { name: 'Source Sans 3', data: sourceSans3 },
     { name: 'Noto Emoji', data: notoEmoji },

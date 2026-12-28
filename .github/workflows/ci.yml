@@ -7,6 +7,13 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+  # Rebuild daily to refresh the Spotify data
+  schedule:
+    - cron: "0 5 * * *"
+
+permissions:
+  contents: read
 
 jobs:
   Lint:
@@ -16,11 +23,47 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
-          cache: 'npm'
+          node-version: lts/*
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
 
       - name: Run Biome
         run: npx biome ci
+
+  Build:
+    runs-on: ubuntu-latest
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Validate the build
+        run: npx cf deploy --prebuilt --dry-run
+
+      - name: Deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        # The file only lists the names, the values come from the environment
+        run: |
+          printf '%s=\n' SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET SPOTIFY_REFRESH_TOKEN > "$RUNNER_TEMP/secrets.env"
+          npx cf deploy --prebuilt --secrets-file "$RUNNER_TEMP/secrets.env"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}

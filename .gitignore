@@ -23,5 +23,6 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 
-# Vercel deployment
-.vercel/
+# Cloudflare build output and local state
+.cloudflare/
+.dev.vars*

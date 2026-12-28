@@ -1,5 +1,6 @@
 /// <reference types="spotify-api" />
 
+import { getSecret } from 'astro:env/server';
 import { z } from 'astro/zod';
 
 interface RefreshTokenResponse {
@@ -26,26 +27,21 @@ const ENDPOINTS = {
   TOKEN: `${SPOTIFY_ACCOUNTS_BASE_URL}/api/token`,
 };
 
-const clientId = import.meta.env.SPOTIFY_CLIENT_ID;
-const clientSecret = import.meta.env.SPOTIFY_CLIENT_SECRET;
-const refreshToken = import.meta.env.SPOTIFY_REFRESH_TOKEN;
-
 // Authentication stuff
 
 const getAccessToken = async (): Promise<RefreshTokenResponse> => {
-  const auth = {
-    basic: Buffer.from(`${clientId}:${clientSecret}`).toString('base64'),
-    refreshToken,
-  };
+  const clientId = getSecret('SPOTIFY_CLIENT_ID');
+  const clientSecret = getSecret('SPOTIFY_CLIENT_SECRET');
+  const refreshToken = getSecret('SPOTIFY_REFRESH_TOKEN');
 
   const response = await fetch(ENDPOINTS.TOKEN, {
     method: 'POST',
     headers: {
-      Authorization: `Basic ${auth.basic}`,
+      Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
     },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
-      refresh_token: auth.refreshToken,
+      refresh_token: refreshToken,
     } as Record<string, string>),
   });
 

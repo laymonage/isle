@@ -10,15 +10,20 @@ interface PagefindIntegrationConfig {
 export default function pagefindIntegration({
   serviceConfig,
 }: PagefindIntegrationConfig = {}): AstroIntegration {
-  let pathname: string;
+  let root: URL;
   return {
     name: 'pagefind',
     hooks: {
       'astro:config:done': ({ config }) => {
-        pathname = config.outDir.pathname;
+        root = config.root;
       },
       'astro:server:setup': async ({ server }) => {
-        const serve = sirv(`${pathname}client/`, { dev: true, etag: true });
+        // Serve the index from the last build
+        const assets = new URL(
+          './.cloudflare/output/v1/workers/default/assets/',
+          root,
+        );
+        const serve = sirv(fileURLToPath(assets), { dev: true, etag: true });
         server.middlewares.use((req, res, next) => {
           if (req.url?.startsWith('/pagefind/')) {
             serve(req, res, next);
