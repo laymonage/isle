@@ -49,6 +49,14 @@ const getAccessToken = async (): Promise<RefreshTokenResponse> => {
     } as Record<string, string>),
   });
 
+  if (!response.ok) {
+    // invalid_grant means the refresh token has expired (they only last for 6
+    // months) or been revoked. Run `npm run spotify:auth` to get a new one.
+    throw new Error(
+      `Spotify token refresh failed (${response.status}): ${await response.text()}`,
+    );
+  }
+
   return response.json();
 };
 

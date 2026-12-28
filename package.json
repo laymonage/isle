@@ -9,7 +9,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "lint": "biome check",
-    "lint:fix": "biome check --write"
+    "lint:fix": "biome check --write",
+    "spotify:auth": "node --env-file=.env scripts/spotify-auth.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.10",
