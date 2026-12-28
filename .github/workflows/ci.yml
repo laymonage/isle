@@ -15,18 +15,23 @@ on:
 permissions:
   contents: read
 
+env:
+  CF_SEND_TELEMETRY: "false"
+
 jobs:
   Lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: "npm"
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: npm ci
 
       - name: Run Biome
@@ -36,20 +41,14 @@ jobs:
     # The Deploy job builds the main branch
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      CF_SEND_TELEMETRY: "false"
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           submodules: true
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
+      - *node
+      - *install
 
       - name: Build
         run: npm run build
@@ -63,20 +62,10 @@ jobs:
     environment:
       name: production
       url: https://laymonage.com
-    env:
-      CF_SEND_TELEMETRY: "false"
     steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
+      - *checkout
+      - *node
+      - *install
 
       - name: Build
         run: npm run build
@@ -86,7 +75,7 @@ jobs:
         run: |
           printf '%s=\n' SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET SPOTIFY_REFRESH_TOKEN > "$RUNNER_TEMP/secrets.env"
           npx cf deploy --prebuilt --secrets-file "$RUNNER_TEMP/secrets.env"
-        env:
+        env: &secrets
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
@@ -103,20 +92,10 @@ jobs:
     environment:
       name: preview
       url: ${{ steps.deploy.outputs.url }}
-    env:
-      CF_SEND_TELEMETRY: "false"
     steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
+      - *checkout
+      - *node
+      - *install
 
       - name: Deploy preview
         id: deploy
@@ -127,9 +106,4 @@ jobs:
           npx cf previews deploy --secrets-file "$RUNNER_TEMP/secrets.env" | tee "$RUNNER_TEMP/preview.log"
           url=$(jq -Rrs 'capture("\"preview_urls\"\\s*:\\s*\\[\\s*\"(?<url>[^\"]+)").url' "$RUNNER_TEMP/preview.log")
           echo "url=$url" >> "$GITHUB_OUTPUT"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+        env: *secrets
