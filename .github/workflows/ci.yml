@@ -33,6 +33,8 @@ jobs:
         run: npx biome ci
 
   Build:
+    # The Deploy job builds the main branch
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CF_SEND_TELEMETRY: "false"
@@ -55,8 +57,31 @@ jobs:
       - name: Validate the build
         run: npx cf deploy --prebuilt --dry-run
 
+  Deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://laymonage.com
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
       - name: Deploy
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         # The file only lists the names, the values come from the environment
         run: |
           printf '%s=\n' SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET SPOTIFY_REFRESH_TOKEN > "$RUNNER_TEMP/secrets.env"
